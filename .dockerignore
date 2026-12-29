@@ -1,0 +1,8 @@
+*
+!go.mod
+!go.sum
+!defaults.go
+!config.example.yml
+!cmd/
+!internal/
+**/*_test.go

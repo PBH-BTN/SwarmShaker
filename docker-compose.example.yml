@@ -1,0 +1,38 @@
+services:
+  swarmshaker:
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 15s
+    volumes:
+      - state:/app/data
+      - ./config.example.yml:/app/config.yml:ro
+    ports:
+      - "51413:51413/tcp"
+      - "51413:51413/udp"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9100:9100"
+    environment:
+      SWARMSHAKER_WEB_LISTEN_ADDR: "0.0.0.0:8080"
+      SWARMSHAKER_METRICS_LISTEN_ADDR: "0.0.0.0:9100"
+      SWARMSHAKER_STORAGE_DRIVER: ${SWARMSHAKER_STORAGE_DRIVER:-sqlite}
+      SWARMSHAKER_STORAGE_REDIS_ADDR: redis:6379
+  redis:
+    image: redis:7-alpine
+    profiles: [redis]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.example.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+volumes:
+  state:
+  redis-data:
+  metrics:

@@ -1,0 +1,154 @@
+server:
+  listen_addr: "0.0.0.0"
+  port: 51413
+  enable_tcp: true
+  enable_utp: true
+  # 是否在同一 UDP 端口复用 uTP 与 DHT；为 false 时使用 discovery.dht.port
+  mux_udp: true
+  enable_ipv6: false
+  public_ip: ""                          # 可选：手动声明公网 IP（留空则自动探测/省略）
+  public_port: 0                         # 0 使用监听端口，有端口映射时填写外部端口
+  peer_id_prefix: "-SWSHAKR-"            # 固定 9 字节前缀，后续补齐 11 位随机字母数字
+  client_name: "SwarmShaker-HolepunchRelay/1.0 (github.com/PBH-BTN/SwarmShaker)"
+  log_level: "info"                      # debug | info | warn | error
+  log_format: "json"                     # text | json
+  shutdown_timeout: "10s"
+
+discovery:
+  dht:
+    enabled: true
+    port: 51414                          # 仅当 server.mux_udp=false 时生效
+    announce_interval: "15m"
+    get_peers_interval: "5m"
+    max_concurrent_announces: 8
+    bootstrap_nodes:
+      - "router.bittorrent.com:6881"
+      - "dht.transmissionbt.com:6881"
+      - "router.utorrent.com:6881"
+      - "dht.libtorrent.org:25401"
+  tracker:
+    enabled: true
+    timeout: "10s"
+    default_interval: "15m"
+    min_interval: "5m"
+    max_concurrent_announces: 16
+    max_peers_per_response: 100
+    failure_backoff: "10m"
+    default_trackers:
+      - "udp://tracker.opentrackr.org:1337/announce"
+      - "udp://open.stealth.si:80/announce"
+      - "udp://tracker.torrent.eu.org:451/announce"
+      - "udp://open.demonii.com:1337/announce"
+      - "udp://explodie.org:6969/announce"
+      - "http://tracker.opentrackr.org:1337/announce"
+
+protocol:
+  handshake_timeout: "5s"
+  ext_handshake_timeout: "5s"
+  keepalive_interval: "90s"
+  peer_idle_timeout: "3m"
+  max_message_size_bytes: 65536          # 64 KiB，防止超大消息攻击 OOM
+  read_buffer_bytes: 16384
+  write_buffer_bytes: 16384
+  drop_unsupported_peers: true           # 断开既不支持 ut_pex 也不支持 ut_holepunch 的节点
+  pex:
+    enabled: true
+    interval: "60s"
+    max_added_per_msg: 50
+    max_dropped_per_msg: 50
+    max_inbound_per_peer_per_min: 4
+  holepunch:
+    enabled: true
+  encryption:
+    mode: "plaintext_only"               # v1 仅明文；v2+ 预留 known_swarms / prefer_plaintext
+
+limits:
+  # 全局连接与任务上限
+  max_connections: 4096
+  max_inbound_connections: 2048
+  max_outbound_connections: 2048
+  max_swarms: 200
+  max_concurrent_dials: 64
+  dial_timeout: "8s"
+  dial_rate_per_sec: 32
+  # 可选软内存限制（0 表示关闭），超过后按 LRU 提前驱逐 Swarm
+  max_memory_mb: 512
+
+  # 单 Swarm 上限与生命周期
+  max_peers_per_swarm: 100
+  max_pending_candidates_per_swarm: 500
+  max_swarm_duration: "6h"               # 单 Swarm 最长存活时间，防止永久占坑
+  swarm_idle_timeout: "15m"              # 无活跃连接后的自动销毁时间
+  swarm_announce_cooldown: "3m"
+
+  # 单 IP / 网段配额与速率限制（按下方可配置前缀聚合，默认 IPv4 /28、IPv6 /56，防同网段多 IP / 刷随机 info_hash）
+  ip_rate_limit_ipv4_prefix: 28          # 1-32，默认 IPv4 按 /28 聚合限流
+  ip_rate_limit_ipv6_prefix: 56          # 1-128，默认 IPv6 按 /56 聚合限流
+  max_connections_per_ip: 16
+  max_connections_per_ip_per_swarm: 4
+  max_swarms_per_ip: 5
+  swarm_create_cooldown: "30s"
+  new_conn_rate_per_ip_per_min: 30
+
+  # Holepunch 信令速率上限
+  max_holepunch_per_peer_per_min: 20
+  max_holepunch_per_target_per_min: 20   # 防止针对单个目标的 connect 反射轰炸
+  max_holepunch_per_swarm_per_min: 120
+  max_global_holepunch_per_sec: 200
+
+anti_abuse:
+  bogon_filter: true                     # 拒绝私有/回环/链路本地/CGNAT/组播/保留地址
+  allow_private_cidrs: []                # 仅用于本地联调/内网测试
+  strict_swarm_isolation: true           # 仅允许向同 Swarm 内在线且支持 holepunch 的节点中继
+  score:
+    ban_threshold: 100
+    decay_per_min: 5
+    initial_ban_duration: "10m"
+    max_ban_duration: "24h"
+    backoff_multiplier: 2.0
+    points:
+      invalid_handshake: 15
+      handshake_timeout: 5
+      unexpected_piece_or_request: 25
+      bogon_target: 30
+      holepunch_flood: 20
+      pex_flood: 15
+      reconnect_flood: 10
+  ip_whitelist: []                       # CIDR 列表，绕过封禁与部分限流
+  ip_blacklist: []                       # CIDR 列表，直接拒绝
+  infohash_mode: "blacklist"             # blacklist | whitelist
+  infohash_list: []                      # 40 位十六进制 info_hash 列表
+
+storage:
+  driver: "sqlite"                       # sqlite | redis
+  snapshot_interval: "30s"
+  ban_sync_interval: "10s"
+  event_retention_hours: 24
+  sqlite:
+    path: "./data/swarmshaker.db"
+    wal: true
+    busy_timeout_ms: 5000
+    max_open_conns: 4
+  redis:
+    addr: "127.0.0.1:6379"
+    username: ""
+    password: ""
+    db: 0
+    key_prefix: "swarmshaker:"
+    dial_timeout: "5s"
+
+web:
+  enabled: true
+  listen_addr: "127.0.0.1:8080"          # 建议默认仅绑定本地或配合反代/鉴权暴露公网
+  mask_peer_ips: true                    # 公网面板默认对 Peer IP 脱敏（如 1.2.*.*）
+  auth:
+    mode: "none"                         # none | basic | bearer
+    username: "admin"
+    password: ""
+    bearer_token: ""
+
+metrics:
+  enabled: true
+  listen_addr: "127.0.0.1:9100"          # 类似 node_exporter 的独立端口
+  path: "/metrics"
+  include_per_swarm_labels: false        # 公网高基数防护：默认不在 Prometheus label 中暴露 info_hash

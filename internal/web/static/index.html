@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SwarmShaker · 中继监控</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M7 13 18 6l11 7v11l-11 6-11-6Zm0 0 22 11m0-11L7 24"/><g fill="currentColor"><circle cx="7" cy="13" r="3"/><circle cx="29" cy="24" r="3"/><circle cx="18" cy="6" r="2"/><circle cx="18" cy="30" r="2"/></g></svg>SwarmShaker</div>
+<nav><a href="#overview">运行概览</a><a href="#swarms">Swarm 列表</a><a href="#abuse">防滥用</a></nav>
+<span id="health" class="badge">连接中</span>
+</div></header>
+<main class="wrap">
+<div class="heading"><div><h1 id="title">运行概览</h1><div id="uptime" class="muted"></div></div>
+<div class="actions"><span class="muted" id="updated"></span><button id="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>刷新</button></div></div>
+<p id="notice" role="status" hidden></p>
+<section id="overview">
+<div class="hint"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></svg><span>首次连接请允许明文握手，在客户端手动添加中继的 IP 和端口 <b id="port"></b>。服务仅交换信令，不传输分片。</span></div>
+<div class="kpis">
+<article><div class="label"><span>活跃 Swarm</span><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></div><strong id="ns">—</strong><small id="nsSub"></small></article>
+<article><div class="label"><span>在线 Peer</span><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="m6 15 5-7m2 0 5 7m-10 3h8"/></svg></div><strong id="np">—</strong><small id="npSub"></small></article>
+<article><div class="label"><span>支持打洞</span><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5m4-16h5v16h-5M2 12h20m-8-3 3 3-3 3"/></svg></div><strong id="nh">—</strong><small id="nhSub"></small></article>
+<article><div class="label"><span>中继成功</span><svg viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg></div><strong id="nr">—</strong><small id="nrSub"></small></article>
+</div>
+<div class="grid">
+<article><div class="row"><h2>打洞中继速率</h2><small>最近 5 分钟 · 次/秒</small></div><div class="legend"><span>成功</span><span>未中继</span><b id="rate"></b></div><canvas id="chart" aria-label="中继速率折线图"></canvas></article>
+<article><h2>资源配额</h2><div id="resources"></div></article>
+</div>
+<div class="grid secondary">
+<article><div class="row"><h2>节点发现</h2><small id="nodes"></small></div><div id="trackers"></div></article>
+<article><div class="row"><h2>未中继原因</h2><small>累计次数</small></div><div id="errors"></div></article>
+</div>
+<details id="previous" hidden><summary>上次保存的运行快照</summary><div id="history"></div></details>
+</section>
+<section id="swarms" hidden><article><div class="row"><h2 id="listCount">活跃 Swarm</h2><input type="search" placeholder="搜索 info_hash" aria-label="搜索 info_hash" id="filter"></div><div id="list"></div></article></section>
+<section id="abuse" hidden>
+<div class="grid"><article><h2 id="banCount">生效中的封禁</h2><div id="bans"></div></article><article><h2>违规事件分布</h2><div id="breakdown"></div></article></div>
+<article><h2>近期事件</h2><div id="events"></div></article>
+</section>
+<footer>SwarmShaker 1.0 <span>每 5 秒自动刷新</span></footer>
+</main>
+<dialog id="detail"><div class="row"><h2>Swarm 详情</h2><button id="close">关闭</button></div><div id="details"></div></dialog>
+<dialog id="auth"><form><h2>访问监控面板</h2><label>Bearer 令牌<input id="token" type="password" required autocomplete="off"></label><p id="authError"></p><button>连接</button></form></dialog>
+</body></html>

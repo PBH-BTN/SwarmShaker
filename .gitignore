@@ -1,0 +1,7 @@
+/config.yml
+/data/
+/output/
+/swarmshaker
+/swarmshaker.exe
+*.test
+*.out
