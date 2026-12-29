@@ -47,7 +47,12 @@ func (m *Manager) session(c net.Conn, remote netip.AddrPort, kind string, expect
 		return
 	}
 	h, err := protocol.ReadHandshake(c)
-	if err != nil || h.ID == m.id || expected != nil && h.Hash != expected.hash {
+	if err == nil && h.ID == m.id {
+		// An external mapping may not be known until a self-dial connects.
+		m.stats.Inc("connections", kind, dir, "self")
+		return
+	}
+	if err != nil || expected != nil && h.Hash != expected.hash {
 		m.badHandshake(ctx, ip, kind, dir, err)
 		return
 	}

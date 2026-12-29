@@ -70,10 +70,10 @@ func (s *swarm) offer(p protocol.Peer) {
 	if s.ctx.Err() != nil || !a.IsValid() || a.Port() == 0 || ip.Is6() && !m.cfg.Server.EnableIPv6 || !m.guard.Safe(ip) || m.guard.Banned(ip) {
 		return
 	}
-	if (ip.String() == m.cfg.Server.PublicIP || ip.String() == m.cfg.Server.ListenAddr) && int(a.Port()) == m.cfg.Server.AdvertisedPort() {
+	p.Addr = netip.AddrPortFrom(ip, a.Port())
+	if m.sockets.IsSelf(p.Addr) {
 		return
 	}
-	p.Addr = netip.AddrPortFrom(ip, a.Port())
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.peers[p.Addr] != nil || s.pending[p.Addr] || len(s.pending) >= cap(s.candidates) {

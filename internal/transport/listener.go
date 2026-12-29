@@ -12,9 +12,42 @@ import (
 )
 
 type Listeners struct {
-	TCP net.Listener
-	UTP *utp.Socket
-	DHT net.PacketConn
+	TCP  net.Listener
+	UTP  *utp.Socket
+	DHT  net.PacketConn
+	self map[netip.AddrPort]struct{}
+}
+
+// PeX can echo the relay's endpoint back to it. A wildcard listener also
+// accepts connections to the addresses assigned to individual interfaces.
+func localEndpoints(s config.Server) map[netip.AddrPort]struct{} {
+	endpoints := make(map[netip.AddrPort]struct{})
+	add := func(ip netip.Addr, port int) {
+		if ip.IsValid() && !ip.IsUnspecified() {
+			endpoints[netip.AddrPortFrom(ip.Unmap(), uint16(port))] = struct{}{}
+		}
+	}
+	if public, err := netip.ParseAddr(s.PublicIP); err == nil {
+		add(public, s.AdvertisedPort())
+	}
+	listen, _ := netip.ParseAddr(s.ListenAddr)
+	if listen.IsUnspecified() {
+		addrs, _ := net.InterfaceAddrs()
+		for _, a := range addrs {
+			if prefix, err := netip.ParsePrefix(a.String()); err == nil {
+				add(prefix.Addr(), s.Port)
+			}
+		}
+	} else {
+		add(listen, s.Port)
+		add(listen, s.AdvertisedPort())
+	}
+	return endpoints
+}
+
+func (l *Listeners) IsSelf(addr netip.AddrPort) bool {
+	_, ok := l.self[addr]
+	return ok
 }
 
 func Listen(c config.Config) (*Listeners, error) {
@@ -27,7 +60,7 @@ func Listen(c config.Config) (*Listeners, error) {
 		}
 	}
 	addr := net.JoinHostPort(host, strconv.Itoa(s.Port))
-	l := new(Listeners)
+	l := &Listeners{self: localEndpoints(s)}
 	var err error
 	defer func() {
 		if err != nil {

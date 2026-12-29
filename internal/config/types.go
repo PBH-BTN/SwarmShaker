@@ -163,6 +163,7 @@ type Redis struct {
 	Password    string        `yaml:"password"`
 	DB          int           `yaml:"db"`
 	KeyPrefix   string        `yaml:"key_prefix"`
+	InstanceID  string        `yaml:"instance_id"`
 	DialTimeout time.Duration `yaml:"dial_timeout"`
 }
 

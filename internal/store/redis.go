@@ -14,7 +14,8 @@ import (
 
 type redisStore struct {
 	*redis.Client
-	prefix string
+	bansKey     string
+	snapshotKey string
 }
 
 func openRedis(ctx context.Context, c config.Redis) (Store, error) {
@@ -23,12 +24,18 @@ func openRedis(ctx context.Context, c config.Redis) (Store, error) {
 		r.Close()
 		return nil, err
 	}
-	return redisStore{r, c.KeyPrefix}, nil
+	// Keep the legacy key for single-instance deployments. A node's local
+	// counters and event history must not replace another node's snapshot.
+	key := c.KeyPrefix + "snapshot"
+	if c.InstanceID != "" {
+		key += ":" + c.InstanceID
+	}
+	return redisStore{Client: r, bansKey: c.KeyPrefix + "bans", snapshotKey: key}, nil
 }
 
 func (r redisStore) Load(ctx context.Context) (Snapshot, error) {
 	var s Snapshot
-	data, err := r.Get(ctx, r.prefix+"snapshot").Bytes()
+	data, err := r.Get(ctx, r.snapshotKey).Bytes()
 	if err == redis.Nil {
 		return s, nil
 	}
@@ -43,11 +50,11 @@ func (r redisStore) Save(ctx context.Context, s Snapshot) error {
 	if err != nil {
 		return err
 	}
-	return r.Set(ctx, r.prefix+"snapshot", b, 0).Err()
+	return r.Set(ctx, r.snapshotKey, b, 0).Err()
 }
 
 func (r redisStore) SyncBans(ctx context.Context, local []abuse.Ban) ([]abuse.Ban, error) {
-	key := r.prefix + "bans"
+	key := r.bansKey
 	p := r.TxPipeline()
 	for _, ban := range local {
 		b, e := json.Marshal(ban)

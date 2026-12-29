@@ -64,14 +64,21 @@ func (e *Engine) lookup(ctx context.Context, h protocol.Hash, announce bool, add
 		return err
 	}
 	defer a.Close()
+	// Closing the result channel only signals that traversal finished. An
+	// announce also needs at least one responding node with a write token.
+	usableReply := false
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case result, ok := <-a.Peers:
 			if !ok {
+				if !usableReply {
+					return errors.New("DHT traversal completed without a usable response")
+				}
 				return nil
 			}
+			usableReply = usableReply || !announce || result.Token != nil
 			for _, p := range result.Peers {
 				if p.Port > 0 && p.Port <= 65535 {
 					add(protocol.Peer{Addr: p.UDP().AddrPort()})

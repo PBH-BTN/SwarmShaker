@@ -135,6 +135,7 @@ storage:
     password: ""
     db: 0
     key_prefix: "swarmshaker:"
+    instance_id: ""                      # 多实例共用封禁时，各实例使用不同的固定名称隔离统计快照
     dial_timeout: "5s"
 
 web:
